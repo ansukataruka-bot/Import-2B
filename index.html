@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Excel to Tally XML Converter</title>
+    <meta
+      name="description"
+      content="Convert GSTR-2B style purchase Excel files into Tally-compatible supplier master and purchase voucher XML."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <div class="ambient ambient-left"></div>
+      <div class="ambient ambient-right"></div>
+
+      <header class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Tally 5.1 Compatible Workflow</p>
+          <h1>Excel to Tally XML, without a paid backend</h1>
+          <p class="hero-text">
+            Upload a GSTR-2B style purchase workbook, validate it, map suppliers into
+            Tally ledgers, and download a ready-to-import ZIP with XML plus an audit
+            report.
+          </p>
+          <div class="hero-points">
+            <span>Client-side processing</span>
+            <span>Duplicate detection</span>
+            <span>GST validation</span>
+            <span>Supplier master creation</span>
+          </div>
+        </div>
+
+        <div class="hero-card">
+          <div class="stat-grid">
+            <article class="stat-card">
+              <strong>1</strong>
+              <span>Upload Excel</span>
+            </article>
+            <article class="stat-card">
+              <strong>2</strong>
+              <span>Review issues</span>
+            </article>
+            <article class="stat-card">
+              <strong>3</strong>
+              <span>Download ZIP</span>
+            </article>
+            <article class="stat-card">
+              <strong>4</strong>
+              <span>Import to Tally</span>
+            </article>
+          </div>
+          <div class="notice">
+            Import order stays simple: first <code>supplier-ledgers.xml</code>, then
+            <code>purchase-vouchers.xml</code>.
+          </div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Input</p>
+              <h2>Upload and Settings</h2>
+            </div>
+            <button id="download-template" class="ghost-button" type="button">
+              Download Template
+            </button>
+          </div>
+
+          <label class="upload-zone" for="excel-file">
+            <input id="excel-file" type="file" accept=".xlsx,.xls,.csv" />
+            <span class="upload-title">Drop Excel here or click to browse</span>
+            <span class="upload-subtitle">
+              Required columns: Supplier Name, GSTIN, Invoice Number, Invoice Date,
+              Taxable Value, CGST Amount, SGST Amount, IGST Amount, Total Amount
+            </span>
+          </label>
+
+          <div class="settings-grid">
+            <label>
+              <span>Company Name</span>
+              <input id="company-name" type="text" placeholder="Optional Tally company name" />
+            </label>
+            <label>
+              <span>Purchase Ledger</span>
+              <input id="purchase-ledger-name" type="text" value="Purchase A/c" />
+            </label>
+            <label>
+              <span>CGST Ledger</span>
+              <input id="cgst-ledger-name" type="text" value="Input CGST" />
+            </label>
+            <label>
+              <span>SGST Ledger</span>
+              <input id="sgst-ledger-name" type="text" value="Input SGST" />
+            </label>
+            <label>
+              <span>IGST Ledger</span>
+              <input id="igst-ledger-name" type="text" value="Input IGST" />
+            </label>
+            <label>
+              <span>Round Off Ledger</span>
+              <input id="roundoff-ledger-name" type="text" value="Round Off" />
+            </label>
+            <label>
+              <span>Supplier Group</span>
+              <input id="supplier-parent-group" type="text" value="Sundry Creditors" />
+            </label>
+            <label>
+              <span>Bill Allocation Type</span>
+              <select id="bill-allocation-type">
+                <option value="New Ref">New Ref</option>
+                <option value="Agst Ref">Agst Ref</option>
+                <option value="On Account">On Account</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="actions">
+            <button id="process-file" class="primary-button" type="button">
+              Generate Tally Import Files
+            </button>
+            <button id="download-zip" class="secondary-button" type="button" disabled>
+              Download ZIP
+            </button>
+            <button id="download-ledgers" class="secondary-button" type="button" disabled>
+              Download Ledgers XML
+            </button>
+            <button id="download-vouchers" class="secondary-button" type="button" disabled>
+              Download Vouchers XML
+            </button>
+            <button id="download-report" class="secondary-button" type="button" disabled>
+              Download Review Workbook
+            </button>
+          </div>
+
+          <div id="status-banner" class="status-banner muted">
+            Upload a workbook to begin.
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Output</p>
+              <h2>Validation Summary</h2>
+            </div>
+          </div>
+
+          <div id="summary-cards" class="summary-grid">
+            <article class="summary-card">
+              <span>Total Rows</span>
+              <strong>0</strong>
+            </article>
+            <article class="summary-card">
+              <span>Valid Rows</span>
+              <strong>0</strong>
+            </article>
+            <article class="summary-card">
+              <span>Suppliers</span>
+              <strong>0</strong>
+            </article>
+            <article class="summary-card">
+              <span>Issues</span>
+              <strong>0</strong>
+            </article>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Severity</th>
+                  <th>Code</th>
+                  <th>Message</th>
+                  <th>Invoice Key</th>
+                </tr>
+              </thead>
+              <tbody id="issues-table-body">
+                <tr>
+                  <td colspan="5" class="empty-state">No issues yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Ledger</th>
+                  <th>Supplier</th>
+                  <th>GSTIN</th>
+                  <th>Invoice</th>
+                  <th>Date</th>
+                  <th>Total</th>
+                  <th>Flags</th>
+                </tr>
+              </thead>
+              <tbody id="preview-table-body">
+                <tr>
+                  <td colspan="8" class="empty-state">No processed rows yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <section class="panel footer-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">Notes</p>
+            <h2>Before Importing Into Tally</h2>
+          </div>
+        </div>
+
+        <div class="checklist">
+          <div>
+            <strong>1. Import masters first</strong>
+            <p>Use the generated supplier ledger XML under Tally import for Masters.</p>
+          </div>
+          <div>
+            <strong>2. Import vouchers second</strong>
+            <p>Use the purchase voucher XML under Tally import for Vouchers.</p>
+          </div>
+          <div>
+            <strong>3. Keep core GST ledgers ready</strong>
+            <p>
+              The app maps into your configured purchase and tax ledgers. Those ledgers
+              should already exist in Tally with correct GST setup.
+            </p>
+          </div>
+          <div>
+            <strong>4. Review reverse-charge candidates</strong>
+            <p>
+              Rows with zero GST are exported without tax ledgers and flagged for review
+              in the report.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

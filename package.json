@@ -1,0 +1,19 @@
+{
+  "name": "excel-to-tally-xml-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static client-side Excel to Tally XML converter for GSTR-2B style purchase imports.",
+  "scripts": {
+    "serve": "python -m http.server 4173",
+    "start": "python -m http.server 4173"
+  },
+  "keywords": [
+    "tally",
+    "gst",
+    "gstr-2b",
+    "excel",
+    "xml",
+    "tally-import"
+  ],
+  "license": "MIT"
+}
